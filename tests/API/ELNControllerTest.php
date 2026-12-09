@@ -168,7 +168,7 @@ class ELNControllerTest extends TestCase
         $response->assertStatus(200);
         // Just verify release date is set (format may vary)
         $this->assertNotNull($response->json('release_date'));
-        $this->assertStringContainsString('2026', $response->json('release_date'));
+        $this->assertStringContainsString(substr($futureDate, 0, 4), $response->json('release_date'));
     }
 
     /**
