@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Draft;
 use App\Models\Project;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -57,5 +58,29 @@ class UploadController extends Controller
             'project' => Project::with(['studies.datasets', 'studies.sample.molecules', 'studies.sample.mixtureComposition.components.molecule', 'owner', 'citations', 'fundingReferences', 'authors', 'tags', 'license'])->where('draft_id', $draft->id)->first(),
             'validation' => $validation,
         ]);
+    }
+
+    /**
+     * Fallback for publish/{draft} when the draft no longer exists.
+     *
+     * Processing removes the draft before the project reaches a terminal
+     * status, so a manual refresh of the publish page in that window used to
+     * 404. While the project still points at the draft, send the user to the
+     * project page instead. Unknown drafts keep returning 404. The route
+     * constrains {draft} to digits, so the id is always numeric here.
+     */
+    public function publishDraftMissing(Request $request): RedirectResponse
+    {
+        $project = Project::where('draft_id', (int) $request->route('draft'))->first();
+
+        if (! $project || ! Gate::forUser($request->user())->check('viewProject', $project)) {
+            abort(404);
+        }
+
+        $message = in_array($project->status, ['queued', 'processing'], true)
+            ? 'Your submission is still being processed. You will receive an email once it is complete.'
+            : 'Your submission has been processed.';
+
+        return redirect()->route('dashboard.projects', $project)->with('success', $message);
     }
 }
