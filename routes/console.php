@@ -23,6 +23,15 @@ Schedule::command('nmrxiv:delete-projects')->daily();
 // Staggered away from the backup dump (both defaulted to ->daily(), i.e. midnight) since this rebuilds the mols/fps RDKit tables via DROP/CREATE DDL
 Schedule::command('nmrxiv:index-molecules')->dailyAt('02:00');
 Schedule::command('nmrxiv:index-spectra-metadata-stats')->daily();
+Schedule::command('nmrxiv:index-public-molecule-catalog')
+    ->dailyAt('03:00')
+    ->withoutOverlapping()
+    ->onOneServer();
+Schedule::command('nmrxiv:clean-spectra-search-uploads')->hourly()->onOneServer();
+Schedule::command('nmrxiv:score-molecules')
+    ->dailyAt('03:30')
+    ->withoutOverlapping()
+    ->onOneServer();
 Schedule::command('nmrxiv:delete-citations')->weekly();
 Schedule::command('nmrxiv:delete-authors')->weekly();
 if (App::environment('production')) {

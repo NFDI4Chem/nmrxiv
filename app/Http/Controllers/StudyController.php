@@ -396,7 +396,7 @@ class StudyController extends Controller
                     continue;
                 }
 
-                $isChemotion = $draft && $draft->eln === 'chemotion';
+                $isChemotion = $study->isChemotionSubmission();
                 $parentName = $isChemotion ? optional($datasetFSObject->parent)->name : null;
                 if ($isChemotion && $parentName === null) {
                     Log::warning('nmriumInfo: chemotion dataset without parent fsObject', [
@@ -640,19 +640,6 @@ class StudyController extends Controller
     public function toggleStarred(Request $request, Study $study)
     {
         return Bookmark::toggle($study, $request->user());
-    }
-
-    public function snapshot(Request $request, Study $study)
-    {
-        Gate::forUser($request->user())->authorize('updateStudy', $study);
-
-        $content = $request->get('img');
-        if ($content) {
-            $path = '/projects/'.$study->project->uuid.'/'.$study->slug.'.svg';
-            Storage::disk(config('filesystems.default_public'))->put($path, $content, 'public');
-            $study->study_photo_path = $path;
-            $study->save();
-        }
     }
 
     /**

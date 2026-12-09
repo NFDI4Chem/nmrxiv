@@ -276,14 +276,30 @@ backup_and_upload_to_ceph() {
     fi
 }
 
+refresh_openapi_docs() {
+    : "${OPENAPI_DOCS_REFRESHED:=false}"
+    if [[ "$OPENAPI_DOCS_REFRESHED" == "true" ]]; then
+        log_message "OpenAPI documentation already refreshed; skipping"
+        return 0
+    fi
+
+    log_message "Refreshing OpenAPI documentation..."
+
+    docker compose -f "$COMPOSE_FILE" exec -T app sh -lc 'cd /var/www/html && L5_SWAGGER_USE_REFLECTION_ANALYSER=true php artisan l5-swagger:generate && cp storage/api-docs/api-docs.json public/api-docs.json'
+
+    OPENAPI_DOCS_REFRESHED=true
+    log_message "OpenAPI documentation refreshed successfully"
+}
+
 run_migration_and_clear_cache() {
-    log_message "Running database migration and clearing cache..."
+    log_message "Running database migration, refreshing OpenAPI docs, and clearing cache..."
 
     docker compose -f "$COMPOSE_FILE" exec -T app php artisan migrate --force
     docker compose -f "$COMPOSE_FILE" exec -T app php artisan optimize
+    refresh_openapi_docs
     docker compose -f "$COMPOSE_FILE" exec -T app php artisan optimize:clear
     
-    log_message "Database migration completed successfully"
+    log_message "Database migration, OpenAPI documentation refresh, and cache clear completed successfully"
 }
 
 build_multi_platform() {
@@ -295,6 +311,7 @@ build_multi_platform() {
     # Build app image for multiple platforms
     log_message "Building app image for multiple platforms..."
     docker buildx build \
+        --pull \
         --platform linux/amd64,linux/arm64 \
         --tag nfdi4chem/nmrxiv:app-latest \
         --tag nfdi4chem/nmrxiv:app-latest-$(date +%Y%m%d-%H%M%S) \
@@ -305,6 +322,7 @@ build_multi_platform() {
     # Build worker image for multiple platforms
     log_message "Building worker image for multiple platforms..."
     docker buildx build \
+        --pull \
         --platform linux/amd64,linux/arm64 \
         --tag nfdi4chem/nmrxiv:worker-latest \
         --tag nfdi4chem/nmrxiv:worker-latest-$(date +%Y%m%d-%H%M%S) \

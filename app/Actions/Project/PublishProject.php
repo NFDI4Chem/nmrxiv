@@ -2,9 +2,11 @@
 
 namespace App\Actions\Project;
 
+use App\Jobs\DetectDatasetSignals;
 use App\Jobs\ProcessMetadataExtractionBagitGenerationJob;
+use App\Jobs\ScoreMoleculeQuality;
 use App\Models\Project;
-use App\Support\Public\PublicMoleculeAggregates;
+use App\Support\Public\PublicMoleculeCatalogIndexer;
 
 class PublishProject
 {
@@ -24,6 +26,7 @@ class PublishProject
             $study->save();
             if ($study->has_nmrium && filled($study->download_url)) {
                 ProcessMetadataExtractionBagitGenerationJob::dispatch($study->id);
+                DetectDatasetSignals::dispatch($study->id);
             }
             $datasets = $study->datasets;
             foreach ($datasets as $dataset) {
@@ -32,6 +35,7 @@ class PublishProject
             }
         }
 
-        PublicMoleculeAggregates::forgetPublicCatalogTotalCache();
+        app(PublicMoleculeCatalogIndexer::class)->refreshForProject($project);
+        dispatch(ScoreMoleculeQuality::forProject($project));
     }
 }

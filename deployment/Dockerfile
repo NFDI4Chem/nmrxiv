@@ -1,4 +1,4 @@
-FROM dunglas/frankenphp:1-php8.4-alpine
+FROM dunglas/frankenphp:1.13.2-php8.4-alpine
 
 # Setup proxy settings using build arguments
 ARG HTTP_PROXY
@@ -69,6 +69,7 @@ RUN mkdir -p /var/www/html/config/caddy \
 
 # Build frontend assets
 RUN npm run build && \
+    npm run build:bagit-viewer && \
     npm cache clean --force
 
 # Configure Supervisord and Caddy
