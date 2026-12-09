@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.7.0](https://github.com/NFDI4Chem/nmrxiv/compare/v2.6.0...v2.7.0) (2026-12-09)
+
+
+### Features
+
+* **hifsa:** add 3D assignment viewer and public HiFSA panels ([623046f](https://github.com/NFDI4Chem/nmrxiv/commit/623046fe099416d8f1dac676bafceb9255c05d7c))
+
+
+### Bug Fixes
+
+* **ci:** clear dependency audits and date-rollover test failure ([c06dc55](https://github.com/NFDI4Chem/nmrxiv/commit/c06dc555948de54172e2ab2b00c12a48fcb9343e))
+* **ci:** clear dependency audits and date-rollover test failure ([45ae5d6](https://github.com/NFDI4Chem/nmrxiv/commit/45ae5d667b435111b794e780008a521309a58d3f))
+* **publish:** constrain publish/{draft} to numeric ids ([875b50d](https://github.com/NFDI4Chem/nmrxiv/commit/875b50db6abe8a36000a85e2aa55da3257081796))
+* **publish:** redirect instead of 404 when draft is removed mid-processing ([ecce17c](https://github.com/NFDI4Chem/nmrxiv/commit/ecce17c8f481cf87313f40bb5603547a99552fda))
+* **publish:** redirect instead of 404 when draft is removed mid-processing ([b54ad83](https://github.com/NFDI4Chem/nmrxiv/commit/b54ad8302dc4d02747793d60a5d7bb78d35f3c23))
+
 ## [2.6.0](https://github.com/NFDI4Chem/nmrxiv/compare/v2.5.1...v2.6.0) (2026-11-17)
 
 
