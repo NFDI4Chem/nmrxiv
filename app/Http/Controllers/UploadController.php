@@ -66,17 +66,12 @@ class UploadController extends Controller
      * Processing removes the draft before the project reaches a terminal
      * status, so a manual refresh of the publish page in that window used to
      * 404. While the project still points at the draft, send the user to the
-     * project page instead. Unknown drafts keep returning 404.
+     * project page instead. Unknown drafts keep returning 404. The route
+     * constrains {draft} to digits, so the id is always numeric here.
      */
     public function publishDraftMissing(Request $request): RedirectResponse
     {
-        $draftId = $request->route('draft');
-
-        if (! is_numeric($draftId)) {
-            abort(404);
-        }
-
-        $project = Project::where('draft_id', (int) $draftId)->first();
+        $project = Project::where('draft_id', (int) $request->route('draft'))->first();
 
         if (! $project || ! Gate::forUser($request->user())->check('viewProject', $project)) {
             abort(404);

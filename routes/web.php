@@ -262,6 +262,7 @@ Route::middleware('auth', 'verified')->group(function () {
         ->middleware('throttle:10,1')
         ->name('community-contribution.publish-studies');
     Route::get('publish/{draft}', [UploadController::class, 'publish'])
+        ->where('draft', '[0-9]+')
         ->name('publish')
         ->missing(fn (Request $request) => app(UploadController::class)->publishDraftMissing($request));
 
