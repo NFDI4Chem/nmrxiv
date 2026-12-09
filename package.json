@@ -57,6 +57,7 @@
         "@vue-hero-icons/outline": "^1.7.2",
         "@vuepic/vue-datepicker": "^3.3.1",
         "@vueuse/core": "^8.9.4",
+        "3dmol": "^2.5.5",
         "altcha": "^3.2.2",
         "axios-retry": "^3.2.5",
         "crypto-js": "^4.2.0",

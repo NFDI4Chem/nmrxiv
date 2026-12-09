@@ -261,7 +261,10 @@ Route::middleware('auth', 'verified')->group(function () {
     Route::post('community-contribution/drafts/{draft}/publish-studies', [CommunityContributionController::class, 'publishStudies'])
         ->middleware('throttle:10,1')
         ->name('community-contribution.publish-studies');
-    Route::get('publish/{draft}', [UploadController::class, 'publish'])->name('publish');
+    Route::get('publish/{draft}', [UploadController::class, 'publish'])
+        ->where('draft', '[0-9]+')
+        ->name('publish')
+        ->missing(fn (Request $request) => app(UploadController::class)->publishDraftMissing($request));
 
     // CAS Common Chemistry API Proxy
     Route::get('/cas/detail', [CASController::class, 'fetchCasData'])->name('cas.detail');

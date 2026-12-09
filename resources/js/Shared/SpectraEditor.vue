@@ -119,6 +119,7 @@ import {
     requestSelectTab,
     resolveNmriumTargetOrigin,
 } from "@/Utils/nmriumTabPreference.js";
+import { hifsaNmriumFileFilter } from "@/Utils/hifsaNmriumFileFilter.js";
 import {
     ChevronDownIcon,
     ExclamationTriangleIcon,
@@ -749,7 +750,8 @@ export default {
                 iframe,
                 data,
                 this.nmriumTargetOrigin(),
-                getDefaultSpectrumTab(this.$page)
+                getDefaultSpectrumTab(this.$page),
+                hifsaNmriumFileFilter(this.study)
             );
             this.scheduleNmriumHandoff();
         },
