@@ -112,6 +112,31 @@ class ProjectProcessingStatusTest extends TestCase
             ->assertOk();
     }
 
+    public function test_publish_page_redirects_to_project_when_draft_is_removed_mid_processing(): void
+    {
+        $draftId = $this->draft->id;
+
+        // ProcessSubmission deletes the draft before the project leaves
+        // 'processing'; the project row still references the draft id.
+        $this->draft->delete();
+
+        $this->actingAs($this->owner)
+            ->get(route('publish', $draftId))
+            ->assertRedirect(route('dashboard.projects', $this->project))
+            ->assertSessionHas('success');
+    }
+
+    public function test_publish_page_stays_not_found_for_unrelated_user_when_draft_is_removed(): void
+    {
+        $draftId = $this->draft->id;
+
+        $this->draft->delete();
+
+        $this->actingAs($this->stranger)
+            ->get(route('publish', $draftId))
+            ->assertNotFound();
+    }
+
     public function test_status_endpoint_returns_not_found_after_staging_project_is_deleted(): void
     {
         $projectId = $this->project->id;
