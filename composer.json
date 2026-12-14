@@ -30,7 +30,7 @@
         "maize-tech/laravel-markable": "^3.0",
         "mpociot/versionable": "^4.4",
         "owen-it/laravel-auditing": "^14.0",
-        "predis/predis": "^2.2",
+        "predis/predis": "^3.8",
         "socialiteproviders/manager": "^4.7",
         "spatie/laravel-backup": "^10.0",
         "spatie/laravel-cookie-consent": "^3.3",
