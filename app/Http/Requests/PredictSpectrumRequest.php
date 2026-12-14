@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Sample;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -14,6 +15,19 @@ class PredictSpectrumRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    /**
+     * TrimStrings drops the molfile's empty name line, shifting the positional
+     * header so NMRKit cannot parse it; put the missing header lines back.
+     */
+    protected function prepareForValidation(): void
+    {
+        $structure = $this->input('structure');
+
+        if (is_string($structure)) {
+            $this->merge(['structure' => Sample::ensureMolfileHeader($structure)]);
+        }
     }
 
     /**

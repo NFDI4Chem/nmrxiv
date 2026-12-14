@@ -70,6 +70,18 @@ class AssignmentQuickcheckApiTest extends TestCase
         $this->assertSame(0, AssignmentValidation::count());
     }
 
+    public function test_quickcheck_restores_the_empty_name_line_that_trimming_removes(): void
+    {
+        Http::fake(['nmrkit.test/*' => Http::response(StudyAssignmentValidationTest::report())]);
+
+        // The fixture starts with an empty name line; the header is positional.
+        $molfile = file_get_contents(base_path('tests/Fixtures/Assignments/nicotine.mol'));
+
+        $this->postJson(route('api.quickcheck'), $this->manualPayload())->assertOk();
+
+        Http::assertSent(fn (Request $request): bool => $request['structure']['molfile'] === rtrim($molfile, "\n"));
+    }
+
     public function test_quickcheck_maps_nmrkit_errors(): void
     {
         Http::fakeSequence('nmrkit.test/*')

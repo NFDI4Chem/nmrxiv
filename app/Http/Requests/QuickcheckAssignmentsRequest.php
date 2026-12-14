@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Sample;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -23,6 +24,19 @@ class QuickcheckAssignmentsRequest extends FormRequest
     protected function allowedSources(): array
     {
         return ['file', 'manual'];
+    }
+
+    /**
+     * TrimStrings drops the molfile's empty name line, shifting the positional
+     * header so NMRKit cannot parse it; put the missing header lines back.
+     */
+    protected function prepareForValidation(): void
+    {
+        $molfile = $this->input('molfile');
+
+        if (is_string($molfile)) {
+            $this->merge(['molfile' => Sample::ensureMolfileHeader($molfile)]);
+        }
     }
 
     /**

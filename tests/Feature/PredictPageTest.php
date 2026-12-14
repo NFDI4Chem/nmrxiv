@@ -112,6 +112,36 @@ class PredictPageTest extends TestCase
             ->assertJsonPath('message', 'The prediction service is temporarily unavailable. Please try again.');
     }
 
+    public function test_predict_spectrum_restores_the_empty_name_line_that_trimming_removes(): void
+    {
+        config([
+            'external-links.nmrshiftdb_quickcheck_url' => 'https://nmrshiftdb.test/quickcheck',
+            'external-links.nmrkit_url' => 'https://nmrkit.test',
+        ]);
+
+        // Editors write an empty first (name) line; the header is positional.
+        $molfile = "\nActelion Java MolfileCreator 1.0\n\n  1  0  0  0  0  0  0  0  0  0999 V2000\n"
+            ."    0.0000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0\nM  END\n";
+
+        Http::fake([
+            'nmrshiftdb.test/*' => Http::response('Forbidden', 403),
+            'nmrkit.test/*' => Http::response(['version' => 1, 'data' => ['spectra' => [['info' => ['nucleus' => '1H']]]]]),
+        ]);
+
+        $this->postJson(route('predict.spectrum'), [
+            'structure' => $molfile,
+            'spectra' => ['proton'],
+        ])->assertOk();
+
+        // TrimStrings still drops the trailing newline, which parsers ignore.
+        $expected = rtrim($molfile, "\n");
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'nmrshiftdb.test')
+            && $request['moltxt'] === $expected);
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'nmrkit.test')
+            && $request['structure'] === $expected);
+    }
+
     public function test_predict_spectrum_rejects_an_unsupported_spectrum_type(): void
     {
         $this->postJson(route('predict.spectrum'), [
