@@ -1047,6 +1047,14 @@ export default {
                         break;
                 }
             }
+            // Source APIs return markup in titles (e.g. <i>Calea serrata</i>); store plain text
+            ["title", "authors", "citation_text"].forEach((key) => {
+                if (typeof this.formattedCitationRes[key] === "string") {
+                    this.formattedCitationRes[key] = this.stripHtmlTags(
+                        this.formattedCitationRes[key]
+                    ).trim();
+                }
+            });
             this.loading = false;
             return this.formattedCitationRes;
         },

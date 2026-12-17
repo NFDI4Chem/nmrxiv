@@ -20,6 +20,14 @@
                     >
                         {{ authorOrderSaveNotice }}
                     </div>
+                    <div
+                        v-if="saveError"
+                        class="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+                        role="alert"
+                        aria-live="assertive"
+                    >
+                        {{ saveError }}
+                    </div>
                     <div v-if="displayAddAuthorForms">
                         <div
                             class="relative mx-auto grid grid-cols-1 gap-x-5"
@@ -666,6 +674,8 @@ export default {
             loading: false,
             confirmDelete: false,
             error: "",
+            /** Error message shown in the dialog when saving/deleting/updating authors fails. */
+            saveError: "",
             showManageRoleDialog: false,
             drag: false,
             /** Shown after a successful drag-reorder save (modal stays open). */
@@ -952,6 +962,7 @@ export default {
          * Clears form data, errors, and temporary state
          */
         onClose() {
+            this.saveError = "";
             if (this.isEdit && this.selectedAuthor) {
                 this.authors.splice(
                     this.authorSortOrder(this.selectedAuthor),
@@ -1073,11 +1084,9 @@ export default {
                               );
 
                         if (authors && authors.length > 0) {
-                            this.fetchedAuthors = this.formatAuthorResponse(
-                                authors,
-                                "europemc"
+                            return this.acceptFetchedAuthors(
+                                this.formatAuthorResponse(authors, "europemc")
                             );
-                            return Promise.resolve();
                         }
                     }
                     return Promise.reject();
@@ -1095,11 +1104,12 @@ export default {
 
             return axios.get(safeUrl).then((res) => {
                 if (res.data && res.data.message && res.data.message.author) {
-                    this.fetchedAuthors = this.formatAuthorResponse(
-                        res.data.message.author,
-                        "crossref"
+                    return this.acceptFetchedAuthors(
+                        this.formatAuthorResponse(
+                            res.data.message.author,
+                            "crossref"
+                        )
                     );
-                    return Promise.resolve();
                 }
                 return Promise.reject();
             });
@@ -1121,14 +1131,69 @@ export default {
                     res.data.data &&
                     res.data.data.attributes.creators
                 ) {
-                    this.fetchedAuthors = this.formatAuthorResponse(
-                        res.data.data.attributes.creators,
-                        "datacite"
+                    return this.acceptFetchedAuthors(
+                        this.formatAuthorResponse(
+                            res.data.data.attributes.creators,
+                            "datacite"
+                        )
                     );
-                    return Promise.resolve();
                 }
                 return Promise.reject();
             });
+        },
+
+        /**
+         * Checks that every fetched author has the fields the backend requires
+         * (given and family name).
+         * @param {Array} authors - Formatted author objects
+         * @returns {boolean} True when the list is non-empty and complete
+         */
+        hasRequiredAuthorFields(authors) {
+            const present = (v) => typeof v === "string" && v.trim() !== "";
+            return (
+                Array.isArray(authors) &&
+                authors.length > 0 &&
+                authors.every(
+                    (a) => present(a.firstName) && present(a.lastName)
+                )
+            );
+        },
+
+        /**
+         * Accepts a source's result only if all required fields are present;
+         * otherwise rejects so the next API in the chain is tried.
+         * @param {Array} authors - Formatted author objects
+         * @returns {Promise} Resolves (and stores the authors) or rejects
+         */
+        acceptFetchedAuthors(authors) {
+            if (this.hasRequiredAuthorFields(authors)) {
+                this.fetchedAuthors = authors;
+                return Promise.resolve();
+            }
+            this.fetchedAuthors = [];
+            return Promise.reject(
+                new Error("Incomplete author data (missing given/family name)")
+            );
+        },
+
+        /**
+         * Builds a readable message from a failed axios request.
+         * @param {Error} err - Axios error
+         * @param {string} fallback - Message when the server gave no detail
+         * @returns {string}
+         */
+        extractErrorMessage(err, fallback) {
+            const data = err?.response?.data;
+            const fieldErrors = data?.errors
+                ? Object.values(data.errors).flat().join(" ")
+                : "";
+            return (
+                fieldErrors ||
+                data?.message ||
+                (err?.response?.status
+                    ? `${fallback} (error ${err.response.status}).`
+                    : `${fallback} Please check your connection and try again.`)
+            );
         },
 
         /**
@@ -1148,6 +1213,7 @@ export default {
          * @returns {Array} Formatted author data
          */
         formatAuthorResponse(authors, apiType) {
+            this.formattedAuthors = []; // each source starts clean
             if (authors && authors.length > 0) {
                 switch (apiType) {
                     case "europemc":
@@ -1200,7 +1266,10 @@ export default {
                 const a = {
                     firstName: author.given,
                     lastName: author.family,
-                    orcidId: "", // Crossref doesn't provide ORCID ID in response
+                    // Crossref returns ORCID as a URL (e.g. http://orcid.org/0000-...), when supplied
+                    orcidId: author.ORCID
+                        ? this.extractQueryParam(author.ORCID)
+                        : "",
                     affiliation: author.affiliation[0]
                         ? author.affiliation[0].name
                         : "",
@@ -1372,6 +1441,7 @@ export default {
         executeQuery(options = {}) {
             const closeModalOnSuccess = options.closeModalOnSuccess !== false;
 
+            this.saveError = "";
             this.authorsForm.authors = this.deduplicateAuthorsList(
                 this.authors
             );
@@ -1414,6 +1484,11 @@ export default {
                 })
                 .catch((err) => {
                     this.authorsForm.errors = err?.response?.data?.errors ?? {};
+                    this.saveError = this.extractErrorMessage(
+                        err,
+                        "Authors could not be saved."
+                    );
+                    this.loadInitial(); // roll back unsaved local changes
                     console.error(err);
                 });
         },
@@ -1485,6 +1560,7 @@ export default {
          * Handles success/error states and UI updates
          */
         deleteAuthor() {
+            this.saveError = "";
             axios
                 .delete(route("author.delete", this.project.id), {
                     data: {
@@ -1500,7 +1576,13 @@ export default {
                     this.authorsForm.reset();
                     this.closeDeleteConfirm();
                 })
-                .catch((err) => console.error(err));
+                .catch((err) => {
+                    this.saveError = this.extractErrorMessage(
+                        err,
+                        "Author could not be deleted."
+                    );
+                    console.error(err);
+                });
         },
 
         /**
@@ -1567,6 +1649,7 @@ export default {
          * @param {Object} role - The new role object containing title and description
          */
         updateRole(role) {
+            this.saveError = "";
             this.updateRoleForm.role = role.title;
             axios
                 .post(
@@ -1588,7 +1671,13 @@ export default {
                     this.showManageRoleDialog = false;
                     this.authorId = "";
                 })
-                .catch((err) => console.error(err));
+                .catch((err) => {
+                    this.saveError = this.extractErrorMessage(
+                        err,
+                        "Author role could not be updated."
+                    );
+                    console.error(err);
+                });
         },
 
         /**
