@@ -11,6 +11,7 @@ import {
 import {
     rewriteNmriumForLocal,
     applyOnLoadProcessing,
+    applyStoredProcessing,
 } from '../src/nmrium/loadLocal.js';
 import {
     clearRecentZips,
@@ -272,6 +273,70 @@ describe('applyOnLoadProcessing', () => {
         expect(() =>
             applyOnLoadProcessing({ data: { spectra: [] } }),
         ).not.toThrow();
+    });
+});
+
+describe('applyStoredProcessing', () => {
+    const fft = { id: 'a', name: 'fft', enabled: true, value: {} };
+    const shift = {
+        id: 'b',
+        name: 'shiftX',
+        enabled: true,
+        value: { shift: 5 },
+    };
+    const raw = (file, filters) => {
+        const fid = { x: [0, 1, 2, 3], re: [1, 0, 0, 0], im: [0, 0, 0, 0] };
+        const info = {
+            dimension: 1,
+            isFid: true,
+            isComplex: true,
+            spectralWidth: 10,
+            originFrequency: 100,
+            baseFrequency: 100,
+            frequencyOffset: 0,
+            nucleus: '1H',
+        };
+
+        return {
+            id: file,
+            info: { ...info },
+            originalInfo: { ...info },
+            data: fid,
+            originalData: fid,
+            filters,
+            selector: { files: [file] },
+            peaks: { values: [] },
+            ranges: { values: [] },
+            integrals: { values: [] },
+        };
+    };
+    const names = (spectrum) => spectrum.filters.map((f) => f.name);
+
+    it('takes the filters of the same experiment, whatever comes before its path', () => {
+        const state = {
+            data: { spectra: [raw('s/1/fid', [fft]), raw('s/2/fid', [fft])] },
+        };
+        applyOnLoadProcessing(state);
+        const [first, second] = state.data.spectra;
+        const start = first.data.x[0];
+        applyStoredProcessing(state, {
+            nmriumState: {
+                data: { spectra: [raw('/archive/s.zip/s/1/fid', [fft, shift])] },
+            },
+        });
+
+        expect(names(first)).toEqual(['fft', 'shiftX']);
+        expect(first.data.x[0]).toBeCloseTo(start + 5);
+        expect(names(second)).toEqual(['fft']);
+    });
+
+    it('leaves spectra that were processed on the spectrometer', () => {
+        const state = { data: { spectra: [raw('s/1/pdata/1/1r', [])] } };
+        applyStoredProcessing(state, {
+            nmriumState: { data: { spectra: [raw('s/1/fid', [fft, shift])] } },
+        });
+
+        expect(names(state.data.spectra[0])).toEqual([]);
     });
 });
 
