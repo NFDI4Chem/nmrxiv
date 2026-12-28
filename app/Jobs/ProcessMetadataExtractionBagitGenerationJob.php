@@ -108,12 +108,13 @@ class ProcessMetadataExtractionBagitGenerationJob implements ShouldQueue
 
             $this->dispatchDatasetPhotoGeneration($study);
 
-            if ($study->owner) {
-                Notification::send($study->owner, new BagitGenerationSucceededNotification(
-                    $study->fresh(),
-                    $study->fresh()->bagit_archive_link,
-                ));
-            }
+            // Success emails to the study owner are disabled for now. Re-enable by uncommenting:
+            // if ($study->owner) {
+            //     Notification::send($study->owner, new BagitGenerationSucceededNotification(
+            //         $study->fresh(),
+            //         $study->fresh()->bagit_archive_link,
+            //     ));
+            // }
         } catch (Throwable $e) {
             Log::warning("Attempt {$this->attempts()} failed for study {$this->studyId}: {$e->getMessage()}");
 

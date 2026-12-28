@@ -200,14 +200,8 @@ class ProcessMetadataExtractionBagitGenerationJobTest extends TestCase
         $this->assertNotNull(data_get($study->metadata_bagit_generation_logs, 'storage_path'));
         $this->assertNotNull(data_get($study->metadata_bagit_generation_logs, 'completed_at'));
 
-        Notification::assertSentTo(
-            [$study->owner],
-            BagitGenerationSucceededNotification::class,
-            function ($notification, $channels) use ($study) {
-                return $notification->study->is($study)
-                    && $notification->archiveUrl === $study->bagit_archive_link;
-            }
-        );
+        // Success emails are disabled for now.
+        Notification::assertNotSentTo([$study->owner], BagitGenerationSucceededNotification::class);
 
         // The zip in the public archive is the only stored copy: no unzipped bag is left next to it.
         $disk = Storage::disk('local');
@@ -443,7 +437,7 @@ class ProcessMetadataExtractionBagitGenerationJobTest extends TestCase
         $study->refresh();
         $this->assertSame('completed', $study->metadata_bagit_generation_status);
         $this->assertNotNull($study->bagit_archive_link);
-        Notification::assertSentTo([$study->owner], BagitGenerationSucceededNotification::class);
+        Notification::assertNotSentTo([$study->owner], BagitGenerationSucceededNotification::class);
     }
 
     public function test_handle_continues_without_bio_schema_when_fetch_fails(): void
