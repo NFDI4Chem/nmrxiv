@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.7.1](https://github.com/NFDI4Chem/nmrxiv/compare/v2.7.0...v2.7.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* security update base image to frankenphp 1.14.3 for Dockerfiles ([#1632](https://github.com/NFDI4Chem/nmrxiv/issues/1632)) ([2367ae8](https://github.com/NFDI4Chem/nmrxiv/commit/2367ae842b792b1e72a2d2605a55e91310fe49d7))
+
 ## [2.7.0](https://github.com/NFDI4Chem/nmrxiv/compare/v2.6.0...v2.7.0) (2026-12-09)
 
 
