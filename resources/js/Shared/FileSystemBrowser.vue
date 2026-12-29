@@ -1913,6 +1913,16 @@ export default {
                 : "//nmriumdev.nmrxiv.org";
         },
 
+        downloadsAllowed() {
+            const subject =
+                this.project?.data ??
+                this.project ??
+                this.study?.data ??
+                this.study;
+
+            return !subject || subject.is_public !== false;
+        },
+
         /**
          * Generate download URL for the currently selected file or folder
          *
@@ -1924,6 +1934,10 @@ export default {
          * @returns {String|null} Complete download URL or null
          */
         downloadURL() {
+            if (!this.downloadsAllowed) {
+                return null;
+            }
+
             // Use direct download URL if available
             if (this.$page.props.selectedFileSystemObject.download_url) {
                 return this.$page.props.selectedFileSystemObject.download_url;

@@ -559,7 +559,11 @@ export default {
             return this.workspace?.dashboardProject ?? null;
         },
         canUpdateProject() {
-            return !!this.workspace?.projectPermissions?.canUpdateProject;
+            const permissions = this.workspace?.projectPermissions;
+
+            return (
+                !!permissions?.canUpdateProject && !permissions?.isProcessing
+            );
         },
         tagsList() {
             const raw = this.project?.data?.tags || this.project?.tags || [];

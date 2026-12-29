@@ -9,7 +9,7 @@
             <div class="pb-10 mb-10 pt-4 pb-6">
                 <study-index
                     v-if="showWorkspaceStudyManager"
-                    :editable="true"
+                    :editable="!workspace.projectPermissions?.isProcessing"
                     :project="workspace.dashboardProject"
                     :preview="false"
                     :role="workspace.role"

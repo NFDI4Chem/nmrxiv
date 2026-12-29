@@ -61,7 +61,8 @@ export default {
         canManageProjectLicense() {
             const p = this.workspace?.projectPermissions;
             return (
-                p?.canUpdateProject === true || p?.canManageSettings === true
+                (p?.canUpdateProject === true && !p?.isProcessing) ||
+                p?.canManageSettings === true
             );
         },
     },

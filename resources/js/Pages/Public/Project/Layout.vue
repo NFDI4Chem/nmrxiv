@@ -58,6 +58,22 @@
                         </p>
                     </div>
                     <div
+                        v-else-if="showProcessingNotice"
+                        class="border-b border-sky-200/80 bg-sky-50 px-4 py-3 text-center text-sky-900 dark:border-sky-800/50 dark:bg-sky-950/55 dark:text-sky-100"
+                    >
+                        <p
+                            class="mx-auto max-w-3xl text-sm leading-relaxed sm:text-base"
+                        >
+                            <span
+                                class="font-semibold text-sky-950 dark:text-sky-50"
+                                >Processing.</span
+                            >
+                            Your submission is being published. This can take a
+                            few minutes. Reload this page to see the latest
+                            status.
+                        </p>
+                    </div>
+                    <div
                         v-else-if="showFailedEmbargoNotice"
                         class="border-b border-red-200/80 bg-red-50 px-4 py-3 text-center text-red-900 dark:border-red-800/50 dark:bg-red-950/55 dark:text-red-100"
                     >
@@ -305,7 +321,10 @@
 
                                 <!-- Download menu (shown if download URL is available) -->
                                 <div
-                                    v-if="project.data.download_url"
+                                    v-if="
+                                        project.data.download_url &&
+                                        project.data.is_public !== false
+                                    "
                                     class="flex-shrink-0"
                                 >
                                     <Menu as="div" class="relative text-left">
@@ -1339,7 +1358,26 @@ export default {
                 return false;
             }
 
-            return !p.is_public && !p.is_published && Boolean(p.doi);
+            return (
+                !p.is_public &&
+                !p.is_published &&
+                Boolean(p.doi) &&
+                ["embargo", "failed"].includes(p.status)
+            );
+        },
+
+        showProcessingNotice() {
+            const p = this.dashboardProject;
+            const w = this.workspace;
+            if (!p || !w || w.preview) {
+                return false;
+            }
+
+            return (
+                !p.is_public &&
+                !p.is_published &&
+                ["queued", "processing"].includes(p.status)
+            );
         },
 
         showFailedEmbargoNotice() {
@@ -1737,6 +1775,12 @@ export default {
                     const errors = payload.errors;
                     this.releaseDateValidation =
                         payload.validation?.report ?? null;
+
+                    if (error.response?.status === 403) {
+                        this.releaseDateModalError =
+                            "You can no longer publish this project from this page. It may already be published. Reload the page to see its current status.";
+                        return;
+                    }
 
                     if (typeof errors === "string") {
                         this.releaseDateModalError = errors;

@@ -39,6 +39,7 @@ final class ProjectWorkspace
             'projectPermissions' => [
                 'canDeleteProject' => Gate::forUser($user)->check('deleteProject', $project),
                 'canUpdateProject' => Gate::forUser($user)->check('updateProject', $project),
+                'isProcessing' => in_array($project->status, ['queued', 'processing'], true),
                 'canManageSettings' => Gate::forUser($user)->check('manageSettings', $project),
             ],
         ];

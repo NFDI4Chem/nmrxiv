@@ -68,4 +68,48 @@ class PublishEmbargoProjectValidationTest extends ProjectFeatureTestCase
             $restoredReport['project']['citations_detail'][0]['doi'] ?? null
         );
     }
+
+    public function test_publish_now_on_already_public_project_returns_422_for_owner(): void
+    {
+        $owner = User::factory()->withPersonalTeam()->create();
+
+        $project = Project::factory()->create([
+            'owner_id' => $owner->id,
+            'team_id' => $owner->currentTeam->id,
+            'draft_id' => null,
+            'is_public' => true,
+            'is_archived' => false,
+            'is_deleted' => false,
+            'status' => 'published',
+            'doi' => '10.1234/published',
+        ]);
+        $project->users()->attach($owner, ['role' => 'creator']);
+
+        $this->actingAs($owner)
+            ->putJson("/dashboard/projects/{$project->id}/releaseNow")
+            ->assertStatus(422)
+            ->assertJsonPath('errors', 'Project is already published.');
+    }
+
+    public function test_publish_now_on_already_public_project_stays_forbidden_for_non_members(): void
+    {
+        $owner = User::factory()->withPersonalTeam()->create();
+        $stranger = User::factory()->withPersonalTeam()->create();
+
+        $project = Project::factory()->create([
+            'owner_id' => $owner->id,
+            'team_id' => $owner->currentTeam->id,
+            'draft_id' => null,
+            'is_public' => true,
+            'is_archived' => false,
+            'is_deleted' => false,
+            'status' => 'published',
+            'doi' => '10.1234/published',
+        ]);
+        $project->users()->attach($owner, ['role' => 'creator']);
+
+        $this->actingAs($stranger)
+            ->putJson("/dashboard/projects/{$project->id}/releaseNow")
+            ->assertStatus(403);
+    }
 }

@@ -200,8 +200,11 @@ export default {
             return this.$page.props.workspace ?? null;
         },
         canUpdateProject() {
+            const permissions = this.workspace?.projectPermissions;
+
             return (
-                this.workspace?.projectPermissions?.canUpdateProject === true
+                permissions?.canUpdateProject === true &&
+                !permissions?.isProcessing
             );
         },
         /**
