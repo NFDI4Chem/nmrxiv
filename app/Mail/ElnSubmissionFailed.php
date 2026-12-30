@@ -23,6 +23,7 @@ class ElnSubmissionFailed extends Mailable
         $eln = match (strtolower((string) $this->draft->eln)) {
             'chemotion' => 'Chemotion',
             'nobs' => 'NoBS',
+            'nmr-data' => 'NMR dataset browser',
             default => ucfirst((string) $this->draft->eln),
         };
 

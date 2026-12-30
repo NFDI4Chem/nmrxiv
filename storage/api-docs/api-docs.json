@@ -1907,7 +1907,7 @@
                     "ELN Submission"
                 ],
                 "summary": "Upload and process data from Electronic Lab Notebook (ELN) systems",
-                "description": "Creates or updates a draft with data from external ELN systems. Currently supports Chemotion and NoBs. Processes ZIP files containing experimental data and extracts them to organized folder structure.",
+                "description": "Creates or updates a draft with data from external ELN systems. Currently supports Chemotion, NoBs and the NMR dataset browser (nmr-data). Processes ZIP files containing experimental data and extracts them to organized folder structure.",
                 "operationId": "uploadELNData",
                 "parameters": [
                     {
@@ -1920,7 +1920,8 @@
                             "example": "chemotion",
                             "enum": [
                                 "chemotion",
-                                "nobs"
+                                "nobs",
+                                "nmr-data"
                             ]
                         }
                     }
@@ -2047,7 +2048,8 @@
                                             },
                                             "example": [
                                                 "chemotion",
-                                                "nobs"
+                                                "nobs",
+                                                "nmr-data"
                                             ]
                                         }
                                     },
@@ -2115,7 +2117,8 @@
                             "example": "chemotion",
                             "enum": [
                                 "chemotion",
-                                "nobs"
+                                "nobs",
+                                "nmr-data"
                             ]
                         }
                     },
@@ -2244,7 +2247,8 @@
                                             },
                                             "example": [
                                                 "chemotion",
-                                                "nobs"
+                                                "nobs",
+                                                "nmr-data"
                                             ]
                                         }
                                     },
