@@ -90,6 +90,7 @@ export async function prepareLocalNmriumFiles(bag, nmriumParsed, options = {}) {
         }
 
         if (nmriumParsed) {
+            applyStoredProcessing(state, nmriumParsed);
             mergeStoredAnnotations(state, nmriumParsed, warnings);
         }
 
@@ -125,14 +126,73 @@ export function applyOnLoadProcessing(state) {
         }
 
         try {
-            if (spectrum.info?.dimension === 2) {
-                Filters2DManager.reapplyFilters(spectrum);
-            } else {
-                Filters1DManager.reapplyFilters(spectrum);
-            }
+            reapplyFilters(spectrum);
         } catch {
             // Leave FID as-is; user can still process manually in NMRium.
         }
+    }
+}
+
+/**
+ * Process raw signals with the filters saved in the archived .nmrium, so that
+ * corrections such as a shift or a phase are kept. Spectra are matched by the
+ * path of their files; archived paths may have a longer prefix.
+ *
+ * @param {object} state
+ * @param {object} nmriumParsed
+ */
+export function applyStoredProcessing(state, nmriumParsed) {
+    const loaded = state?.data?.spectra;
+    const stored = nmriumParsed?.nmriumState?.data?.spectra;
+
+    if (!Array.isArray(loaded) || !Array.isArray(stored)) {
+        return;
+    }
+
+    for (const spectrum of loaded.filter(isProcessedSignal)) {
+        const files = signalFiles(spectrum);
+        const matches = stored.filter(
+            (candidate) =>
+                isProcessedSignal(candidate) &&
+                signalFiles(candidate).some((path) =>
+                    files.some((file) => path.endsWith(file)),
+                ),
+        );
+        if (matches.length !== 1) {
+            continue;
+        }
+
+        const automatic = spectrum.filters;
+        try {
+            spectrum.filters = structuredClone(matches[0].filters);
+            reapplyFilters(spectrum);
+        } catch {
+            spectrum.filters = automatic;
+            reapplyFilters(spectrum);
+        }
+    }
+}
+
+function isProcessedSignal(spectrum) {
+    return Boolean(
+        spectrum?.filters?.some((filter) => filter?.name?.startsWith('fft')),
+    );
+}
+
+/** Paths with a leading slash, without the parameter files (acqus, procs, …). */
+function signalFiles(spectrum) {
+    const files = spectrum?.selector?.files;
+
+    return (Array.isArray(files) ? files : [])
+        .map((path) => `/${String(path).replace(/^\/+/, '')}`)
+        .filter((path) => /\/(fid|ser|[^/]+\.[^/]+)$/i.test(path));
+}
+
+function reapplyFilters(spectrum) {
+    if (spectrum.info?.dimension === 2) {
+        Filters2DManager.reapplyFilters(spectrum);
+    } else {
+        Filters1DManager.reapplyFilters(spectrum);
     }
 }
 

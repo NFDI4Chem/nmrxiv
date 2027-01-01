@@ -567,7 +567,8 @@ const previewDataset = ref(null);
 const validating = ref(false);
 const progress = ref({ current: 0, total: 0, path: "" });
 const validation = ref(null);
-const metadata = ref({
+// Not deep: structuredClone cannot copy the stored ranges out of a Proxy.
+const metadata = shallowRef({
     sampleName: "",
     doi: null,
     description: null,
