@@ -60,7 +60,7 @@ class ProcessDraftELNSubmission implements ShouldQueue
             $logger->log($draft, 'info', 'Starting ELN submission processing');
 
             // Check if ELN is supported
-            if (! in_array(strtolower($draft->eln), ['chemotion', 'nobs'])) {
+            if (! ELNMetadataServiceFactory::isSupported($draft->eln)) {
                 $logger->log($draft, 'info', "ELN not supported: {$draft->eln}");
 
                 return;
@@ -417,7 +417,7 @@ class ProcessDraftELNSubmission implements ShouldQueue
                 $processingLogs = $draft ? $draft->processing_logs : [];
 
                 $study->update([
-                    'name' => $studyMetadata['name'].' ('.$study->name.')',
+                    'name' => $this->publishedStudyName($studyMetadata['name'], $study->name),
                     'external_url' => $studyMetadata['url'],
                     'tracking_item_name' => $studyMetadata['tracking_item_name'],
                     'processing_logs' => $processingLogs,
@@ -456,6 +456,14 @@ class ProcessDraftELNSubmission implements ShouldQueue
         } catch (\Exception $e) {
             $logger->log($project->draft, 'error', 'Failed to attach metadata to study: '.$e->getMessage());
         }
+    }
+
+    /**
+     * The folder is added to the name only where it says something else.
+     */
+    private function publishedStudyName(?string $name, string $folderName): string
+    {
+        return $name === $folderName ? $folderName : $name.' ('.$folderName.')';
     }
 
     /**

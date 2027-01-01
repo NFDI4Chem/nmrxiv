@@ -23,6 +23,7 @@ class ELNController extends Controller
     const SUPPORTED_ELNS = [
         'chemotion',
         'nobs',
+        'nmr-data',
     ];
 
     /**
@@ -31,7 +32,7 @@ class ELNController extends Controller
      *     operationId="uploadELNData",
      *     tags={"ELN Submission"},
      *     summary="Upload and process data from Electronic Lab Notebook (ELN) systems",
-     *     description="Creates or updates a draft with data from external ELN systems. Currently supports Chemotion and NoBs. Processes ZIP files containing experimental data and extracts them to organized folder structure.",
+     *     description="Creates or updates a draft with data from external ELN systems. Currently supports Chemotion, NoBs and the NMR dataset browser (nmr-data). Processes ZIP files containing experimental data and extracts them to organized folder structure.",
      *     security={{"sanctum": {}}},
      *
      *     @OA\Parameter(
@@ -42,7 +43,7 @@ class ELNController extends Controller
      *
      *         @OA\Schema(
      *             type="string",
-     *             enum={"chemotion", "nobs"},
+     *             enum={"chemotion", "nobs", "nmr-data"},
      *             example="chemotion"
      *         )
      *     ),
@@ -172,7 +173,7 @@ class ELNController extends Controller
      *                 type="array",
      *
      *                 @OA\Items(type="string"),
-     *                 example={"chemotion", "nobs"}
+     *                 example={"chemotion", "nobs", "nmr-data"}
      *             )
      *         )
      *     ),
@@ -357,7 +358,7 @@ class ELNController extends Controller
      *
      *         @OA\Schema(
      *             type="string",
-     *             enum={"chemotion", "nobs"},
+     *             enum={"chemotion", "nobs", "nmr-data"},
      *             example="chemotion"
      *         )
      *     ),
@@ -499,7 +500,7 @@ class ELNController extends Controller
      *                 type="array",
      *
      *                 @OA\Items(type="string"),
-     *                 example={"chemotion", "nobs"}
+     *                 example={"chemotion", "nobs", "nmr-data"}
      *             )
      *         )
      *     ),
