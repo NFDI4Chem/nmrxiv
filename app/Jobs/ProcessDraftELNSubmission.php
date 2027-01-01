@@ -438,6 +438,8 @@ class ProcessDraftELNSubmission implements ShouldQueue
                 if (isset($studyMetadata['chemical_substance']['molecule'])) {
                     $this->attachMoleculesToStudy($study, [$studyMetadata['chemical_substance']['molecule']], $logger);
                 }
+
+                $this->attachAssignmentsToDatasets($study, $studyMetadata['assignments'] ?? [], $logger);
             }
 
             // update STATUS_PROCESSED in Chemotion Repository Tracker (only once for the first study)
@@ -455,6 +457,28 @@ class ProcessDraftELNSubmission implements ShouldQueue
 
         } catch (\Exception $e) {
             $logger->log($project->draft, 'error', 'Failed to attach metadata to study: '.$e->getMessage());
+        }
+    }
+
+    /**
+     * Assigned peaks that came with the submission, by the name of the dataset. What a person
+     * has saved in nmrXiv since an earlier attempt stays.
+     *
+     * @param  array<string, list<array{atom: string, peak: float, label: string}>>  $assignments
+     */
+    private function attachAssignmentsToDatasets($study, array $assignments, DraftProcessingLogger $logger): void
+    {
+        foreach ($study->datasets()->whereIn('name', array_map('strval', array_keys($assignments)))->get() as $dataset) {
+            if ($dataset->hasAssignments()) {
+                continue;
+            }
+            $dataset->update(['assignments' => [
+                'acs' => '',
+                'atom_peaks' => $assignments[$dataset->name],
+                'source' => 'manual',
+                'updated_at' => now()->toIso8601String(),
+            ]]);
+            $logger->log($study->project->draft, 'info', 'Attached '.count($assignments[$dataset->name]).' assigned peaks to dataset: '.$dataset->name);
         }
     }
 

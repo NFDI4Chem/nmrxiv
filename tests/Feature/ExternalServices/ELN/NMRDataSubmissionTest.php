@@ -55,6 +55,7 @@ class NMRDataSubmissionTest extends TestCase
         Http::fake(['example.com/*' => Http::response($this->zip([
             'sample/publication-metadata.json' => json_encode($this->metadata()),
             'sample/Pulegone/Pulegone.mol' => 'mol',
+            'sample/Pulegone/assignments.nmredata.sdf' => 'sdf',
             'sample/Pulegone/1_1h/acqu' => 'data',
             'sample/Pulegone/1_1h/acqus' => 'data',
             'sample/Pulegone/1_1h/fid' => 'data',
@@ -75,6 +76,10 @@ class NMRDataSubmissionTest extends TestCase
         $this->assertSame(['Mustermann'], $study->studyAuthors->pluck('family_name')->all());
         $this->assertSame(['CC(C)=C1CCC(C)CC1=O'], $study->sample->molecules->pluck('canonical_smiles')->all());
         $this->assertSame('nmr-data', $study->sample->submitted_through);
+        $carbon = $study->datasets->firstWhere('name', '2_13c');
+        $this->assertTrue($carbon->hasAssignments());
+        $this->assertEquals([['atom' => 'C8', 'peak' => 204.1, 'label' => '']], $carbon->assignments['atom_peaks']);
+        $this->assertFalse($study->datasets->firstWhere('name', '1_1h')->hasAssignments());
         Queue::assertPushedWithChain(ArchiveStudy::class, [
             ProcessELNSpectra::class,
             ValidateAndSubmitELNDraft::class,
@@ -105,7 +110,14 @@ class NMRDataSubmissionTest extends TestCase
                 'description' => 'Quick check: fits',
                 'license' => ['rightsIdentifier' => 'CC0-1.0'],
                 'author' => [['givenName' => 'Erika', 'familyName' => 'Mustermann']],
-                'about' => ['@type' => 'ChemicalSubstance', 'name' => 'Pulegone', 'hasBioChemEntityPart' => $molecule],
+                'about' => ['@type' => 'ChemicalSubstance', 'name' => 'Pulegone', 'hasBioChemEntityPart' => $molecule, 'hasPart' => [
+                    ['@type' => 'Dataset', 'name' => '2_13c', 'assignments' => ['atom_peaks' => [
+                        ['atom' => 'C8', 'peak' => 204.1, 'label' => ''],
+                        ['atom' => ['C1'], 'peak' => 22.1],
+                        ['atom' => 'C1', 'peak' => 'broad'],
+                    ]]],
+                    ['@type' => 'Dataset', 'name' => '1_1h', 'assignments' => 'none'],
+                ]],
             ]],
         ];
     }
