@@ -2,16 +2,22 @@
 
 namespace Tests\Feature\ExternalServices\ELN;
 
+use App\Actions\Draft\ProcessDraft;
 use App\Jobs\ArchiveStudy;
 use App\Jobs\ProcessDraftELNSubmission;
 use App\Jobs\ProcessELNSpectra;
+use App\Jobs\ProcessSubmission;
 use App\Jobs\ValidateAndSubmitELNDraft;
 use App\Models\Draft;
 use App\Models\License;
 use App\Models\Study;
 use App\Models\User;
+use App\Services\DOI\DOIService;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Database\Seeders\TickerSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -84,6 +90,92 @@ class NMRDataSubmissionTest extends TestCase
             ProcessELNSpectra::class,
             ValidateAndSubmitELNDraft::class,
         ]);
+    }
+
+    public function test_what_it_can_do_is_told(): void
+    {
+        $this->getJson('/api/v1/nmr-data/features')->assertOk()->assertExactJson(['connect' => true, 'publications' => true]);
+        $this->getJson('/api/v1/nobs/features')->assertOk()->assertExactJson(['connect' => false, 'publications' => false]);
+        $this->getJson('/api/v1/other/features')->assertNotFound();
+    }
+
+    public function test_several_samples_become_one_publication_under_embargo(): void
+    {
+        Queue::fake();
+        Storage::fake(config('filesystems.default'));
+        License::factory()->create(['spdx_id' => 'CC-BY-4.0', 'title' => 'CC BY 4.0']);
+        Notification::fake();
+        $this->seed([TickerSeeder::class, RolesAndPermissionsSeeder::class]);
+        $user = User::factory()->withPersonalTeam()->create();
+        $until = now()->addMonths(3)->toDateString();
+        $this->actingAs($user, 'sanctum')->postJson('/api/v1/nmr-data/upload', [
+            'external_id' => 'nmr-data-group', 'callback_url' => 'https://nmr-data.nmrxiv.org', 'zip_url' => 'https://example.com/samples.zip',
+            'publish_as' => 'project', 'release_date' => $until,
+        ])->assertOk();
+        $draft = Draft::where('external_id', 'nmr-data-group')->sole();
+
+        $one = $this->metadata()['hasPart'][0];
+        $one['license'] = ['rightsIdentifier' => 'CC-BY-4.0'];
+        $one['author'] = [['givenName' => 'Erika', 'familyName' => 'Mustermann', 'honorificPrefix' => 'Dr.', 'email' => 'erika@example.com', 'roleName' => 'DataCurator',
+            'affiliation' => ['@id' => 'https://ror.org/05qpz1x62', 'name' => 'Friedrich Schiller University Jena']],
+            ['givenName' => 'Max', 'familyName' => 'Mustermann', 'roleName' => 'King']];
+        $files = ['sample/publication-metadata.json' => json_encode([
+            '@context' => 'https://schema.org', '@type' => 'Study', 'name' => 'Terpenes of mint', 'description' => 'Two terpenes measured in chloroform', 'keywords' => [['name' => 'terpenes'], ['name' => 'mint']],
+            'citation' => [['@type' => 'ScholarlyArticle', 'title' => 'On mint', 'authors' => 'Mustermann E', 'citation_text' => 'J. Mint 2026']],
+            'hasPart' => [$one, [...$one, 'name' => 'Menthone']],
+        ])];
+        foreach (['Pulegone', 'Menthone'] as $name) {
+            foreach (['acqu', 'acqus', 'fid', 'pdata/1/procs'] as $file) {
+                $files["sample/$name/2_13c/$file"] = 'data';
+            }
+        }
+        Http::fake(['example.com/*' => Http::response($this->zip($files))]);
+
+        app()->call([new ProcessDraftELNSubmission($draft->id), 'handle']);
+
+        $project = $draft->fresh()->project;
+        $this->assertSame('Terpenes of mint', $project->name);
+        $this->assertSame('Two terpenes measured in chloroform', $project->description);
+        $this->assertEqualsCanonicalizing(['terpenes', 'mint'], $project->tags->pluck('name')->all());
+        $this->assertSame(['On mint'], $project->citations->pluck('title')->all());
+        $this->assertSame('CC-BY-4.0', $project->license->spdx_id);
+        $this->assertEqualsCanonicalizing(['Pulegone', 'Menthone'], $project->studies->pluck('name')->all());
+        $erika = $project->authors->firstWhere('given_name', 'Erika');
+        $this->assertSame(['Dr.', 'erika@example.com', 'https://ror.org/05qpz1x62', 'DataCurator'], [$erika->title, $erika->email_id, $erika->ror_id, $erika->pivot->contributor_type]);
+        $this->assertSame('Researcher', $project->authors->firstWhere('given_name', 'Max')->pivot->contributor_type);
+
+        // The spectra are read by NMRKit, which is not here.
+        $project->studies->each(fn ($study) => $study->forceFill(['has_nmrium' => true])->save());
+        $project->studies->each(fn ($study) => $study->datasets->each(fn ($dataset) => $dataset->fsObject->forceFill(['instrument_type' => 'bruker'])->save()));
+        app()->call([new ValidateAndSubmitELNDraft($draft->id), 'handle']);
+        Queue::assertPushed(ProcessSubmission::class);
+        $this->assertTrue($draft->fresh()->project_enabled == true);
+
+        $dois = $this->createMock(DOIService::class);
+        $dois->method('createDOI')->willReturnCallback(fn ($suffix) => ['data' => ['id' => '10.99999/nmrxiv.'.$suffix]]);
+        $this->app->instance(DOIService::class, $dois);
+        app()->call([new ProcessSubmission($project->fresh()), 'handle']);
+        $project = $project->fresh();
+        $this->assertSame('embargo', $project->status);
+        $this->assertFalse((bool) $project->is_public);
+        $this->assertStringStartsWith($until, (string) $project->release_date);
+
+        $this->actingAs($user, 'sanctum')->getJson('/api/v1/nmr-data/status/nmr-data-group')->assertOk()
+            ->assertJsonCount(2, 'data')->assertJsonPath('project.status', 'embargo')->assertJsonPath('project.is_public', false);
+        $other = User::factory()->withPersonalTeam()->create();
+        $this->actingAs($other, 'sanctum')->getJson('/api/v1/nmr-data/status/nmr-data-group')->assertNotFound();
+    }
+
+    public function test_an_incomplete_publication_is_not_submitted(): void
+    {
+        Queue::fake();
+        $user = User::factory()->withPersonalTeam()->create();
+        $draft = Draft::factory()->create(['eln' => 'nmr-data', 'external_id' => 'nmr-data-empty', 'owner_id' => $user->id, 'team_id' => $user->currentTeam->id, 'settings' => ['publish_as' => 'project']]);
+        app(ProcessDraft::class)->createOrUpdateProject($draft, $user->id, $user->currentTeam->id, $user, $user->currentTeam);
+
+        app()->call([new ValidateAndSubmitELNDraft($draft->id), 'handle']);
+
+        Queue::assertNotPushed(ProcessSubmission::class);
     }
 
     /**

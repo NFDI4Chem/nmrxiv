@@ -17,6 +17,7 @@ use App\Http\Controllers\ChemistryStandardizeController;
 use App\Http\Controllers\CitationController;
 use App\Http\Controllers\CommunityContributionController;
 use App\Http\Controllers\CompoundLibraryController;
+use App\Http\Controllers\ConnectBrowserController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DatasetController;
 use App\Http\Controllers\DownloadController;
@@ -61,6 +62,10 @@ Route::prefix('auth')->group(function () {
     Route::get('/checkPassword', [UsersController::class, 'checkPassword'])
         ->name('auth.checkPassword');
 });
+
+// Connecting an account with the NMR dataset browser
+Route::get('connect/nmr-data', [ConnectBrowserController::class, 'show'])->name('connect.nmr-data');
+Route::post('connect/nmr-data', [ConnectBrowserController::class, 'store'])->middleware(['auth', 'verified', 'throttle:20,1'])->name('connect.nmr-data.store');
 
 // ORCID Routes with rate limiting
 Route::middleware(['throttle:60,1'])->prefix('orcid')->group(function () {

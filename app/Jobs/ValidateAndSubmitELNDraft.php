@@ -70,7 +70,8 @@ class ValidateAndSubmitELNDraft implements ShouldQueue
             }
 
             // Set project properties
-            $draft->project_enabled = false;
+            $asProject = ($draft->settings['publish_as'] ?? null) === 'project';
+            $draft->project_enabled = $asProject;
             $draft->save();
 
             $project->release_date = $draft->release_date;
@@ -96,6 +97,11 @@ class ValidateAndSubmitELNDraft implements ShouldQueue
                 if (! $study['status']) {
                     $status = false;
                 }
+            }
+
+            // A publication has to be complete as a whole, as when it is published by hand.
+            if ($asProject && ! $validation['report']['project']['status']) {
+                $status = false;
             }
 
             // Dispatch ProcessSubmission if validation passes

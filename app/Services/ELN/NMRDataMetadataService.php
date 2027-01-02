@@ -38,6 +38,22 @@ class NMRDataMetadataService extends NOBSMetadataService
     }
 
     /**
+     * With what the page of the browser asks for as nmrXiv does: title, email address, role and ROR of the affiliation.
+     */
+    protected function extractAuthors(array $metadata): array
+    {
+        $roles = (array) config('doi.datacite.contributor_types');
+
+        return array_map(fn (array $author, array $found) => [
+            ...$found,
+            'title' => $author['honorificPrefix'] ?? null,
+            'email' => $author['email'] ?? null,
+            'contributor_type' => in_array($author['roleName'] ?? null, $roles, true) ? $author['roleName'] : 'Researcher',
+            'ror_id' => $author['affiliation']['@id'] ?? null,
+        ], array_values($metadata['author'] ?? []), parent::extractAuthors($metadata));
+    }
+
+    /**
      * The assigned peaks by the name of the spectrum's folder, as Dataset::$assignments holds them.
      *
      * @return array<string, list<array{atom: string, peak: float, label: string}>>

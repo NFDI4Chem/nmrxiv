@@ -55,6 +55,10 @@ class CreateDraft
             ];
         }
 
+        if (isset($options['publish_as'])) {
+            $draftData['settings'] = [...($draftData['settings'] ?? []), 'publish_as' => $options['publish_as']];
+        }
+
         return Draft::create($draftData);
     }
 

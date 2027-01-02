@@ -51,11 +51,11 @@ class SyncCitations
     }
 
     /**
-     * Sync ELN-style citation rows onto a study (JSON column is updated separately by the caller).
+     * Sync ELN-style citation rows onto a study or a project (for a study the JSON column is updated separately by the caller).
      *
      * @param  array<int, array<string, mixed>>  $rawCitations
      */
-    public function syncFromStudyElnPayload(Study $study, array $rawCitations, User $user): void
+    public function syncFromStudyElnPayload(Project|Study $study, array $rawCitations, User $user): void
     {
         if ($rawCitations === []) {
             return;

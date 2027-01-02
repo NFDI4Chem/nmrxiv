@@ -289,7 +289,7 @@ class NOBSMetadataService implements ELNMetadataExtractorInterface
     /**
      * Extract authors from metadata.
      */
-    private function extractAuthors(array $metadata): array
+    protected function extractAuthors(array $metadata): array
     {
         $authors = [];
         if (isset($metadata['author']) && is_array($metadata['author'])) {
