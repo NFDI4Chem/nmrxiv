@@ -79,6 +79,7 @@ class NMRDataSubmissionTest extends TestCase
         $carbon = $study->datasets->firstWhere('name', '2_13c');
         $this->assertTrue($carbon->hasAssignments());
         $this->assertEquals([['atom' => 'C8', 'peak' => 204.1, 'label' => '']], $carbon->assignments['atom_peaks']);
+        $this->assertSame($this->metadata()['hasPart'][0]['about']['hasBioChemEntityPart']['smiles'], $carbon->assignments['smiles']);
         $this->assertFalse($study->datasets->firstWhere('name', '1_1h')->hasAssignments());
         Queue::assertPushedWithChain(ArchiveStudy::class, [
             ProcessELNSpectra::class,

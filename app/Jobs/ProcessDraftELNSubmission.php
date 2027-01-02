@@ -439,7 +439,7 @@ class ProcessDraftELNSubmission implements ShouldQueue
                     $this->attachMoleculesToStudy($study, [$studyMetadata['chemical_substance']['molecule']], $logger);
                 }
 
-                $this->attachAssignmentsToDatasets($study, $studyMetadata['assignments'] ?? [], $logger);
+                $this->attachAssignmentsToDatasets($study, $studyMetadata['assignments'] ?? [], $studyMetadata['chemical_substance']['molecule']['smiles'] ?? null, $logger);
             }
 
             // update STATUS_PROCESSED in Chemotion Repository Tracker (only once for the first study)
@@ -462,11 +462,12 @@ class ProcessDraftELNSubmission implements ShouldQueue
 
     /**
      * Assigned peaks that came with the submission, by the name of the dataset. What a person
-     * has saved in nmrXiv since an earlier attempt stays.
+     * has saved in nmrXiv since an earlier attempt stays. The atoms are numbered in the order of
+     * the SMILES that came along, which can differ from that of the molecule in nmrXiv.
      *
      * @param  array<string, list<array{atom: string, peak: float, label: string}>>  $assignments
      */
-    private function attachAssignmentsToDatasets($study, array $assignments, DraftProcessingLogger $logger): void
+    private function attachAssignmentsToDatasets($study, array $assignments, ?string $smiles, DraftProcessingLogger $logger): void
     {
         foreach ($study->datasets()->whereIn('name', array_map('strval', array_keys($assignments)))->get() as $dataset) {
             if ($dataset->hasAssignments()) {
@@ -475,6 +476,7 @@ class ProcessDraftELNSubmission implements ShouldQueue
             $dataset->update(['assignments' => [
                 'acs' => '',
                 'atom_peaks' => $assignments[$dataset->name],
+                'smiles' => $smiles,
                 'source' => 'manual',
                 'updated_at' => now()->toIso8601String(),
             ]]);

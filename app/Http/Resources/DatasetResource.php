@@ -65,8 +65,9 @@ class DatasetResource extends JsonResource
 
     /**
      * The peaks that were assigned to atoms, without how and when they were entered.
+     * The atoms are numbered from 1 in the order of `smiles`, where that is known.
      *
-     * @return array{acs: string, atom_peaks: list<array{atom: string|null, peak: mixed, label: string|null}>}|null
+     * @return array{acs: string, atom_peaks: list<array{atom: string|null, peak: mixed, label: string|null}>, smiles: string|null}|null
      */
     private function publicAssignments(): ?array
     {
@@ -78,6 +79,7 @@ class DatasetResource extends JsonResource
         return [
             'acs' => trim((string) ($saved['acs'] ?? '')),
             'atom_peaks' => array_values($saved['atom_peaks'] ?? []),
+            'smiles' => $saved['smiles'] ?? null,
         ];
     }
 }
