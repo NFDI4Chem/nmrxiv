@@ -9,7 +9,9 @@ use App\Actions\Jetstream\DeleteUser;
 use App\Actions\Jetstream\InviteTeamMember;
 use App\Actions\Jetstream\RemoveTeamMember;
 use App\Actions\Jetstream\UpdateTeamName;
+use App\Http\Controllers\ApiTokenController;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Jetstream\Http\Controllers\Inertia\ApiTokenController as JetstreamApiTokenController;
 use Laravel\Jetstream\Jetstream;
 
 /**
@@ -29,13 +31,13 @@ class JetstreamServiceProvider extends ServiceProvider
     /**
      * Register any application services.
      *
-     * This method is intentionally empty as Jetstream services are
-     * configured in the boot method after the application has
-     * been fully initialized.
+     * Swaps in our API token controller for Jetstream's routes. All other
+     * Jetstream services are configured in the boot method after the
+     * application has been fully initialized.
      */
     public function register(): void
     {
-        //
+        $this->app->bind(JetstreamApiTokenController::class, ApiTokenController::class);
     }
 
     /**
