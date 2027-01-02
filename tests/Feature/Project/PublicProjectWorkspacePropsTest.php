@@ -76,6 +76,26 @@ class PublicProjectWorkspacePropsTest extends TestCase
         $this->assertFalse($page['props']['workspace']['projectPermissions']['canManageSettings']);
     }
 
+    public function test_workspace_flags_project_as_processing_while_publish_is_queued_or_running(): void
+    {
+        $owner = User::factory()->withPersonalTeam()->create();
+
+        foreach (['queued' => 504, 'processing' => 505, 'embargo' => 506] as $status => $identifier) {
+            $project = $this->createPublicProject($owner, $identifier);
+            $project->forceFill(['is_public' => false, 'status' => $status])->save();
+
+            $page = $this->assertInertiaPageComponent(
+                $this->actingAs($owner)->get("/project/P{$identifier}"),
+                'Public/Project/Show'
+            );
+
+            $permissions = $page['props']['workspace']['projectPermissions'];
+
+            $this->assertTrue($permissions['canUpdateProject'], "canUpdateProject for status {$status}");
+            $this->assertSame($status !== 'embargo', $permissions['isProcessing'], "isProcessing for status {$status}");
+        }
+    }
+
     public function test_dashboard_studies_endpoint_allows_outsider_on_public_project(): void
     {
         $owner = User::factory()->withPersonalTeam()->create();

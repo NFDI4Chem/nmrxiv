@@ -768,6 +768,16 @@ class ProjectController extends Controller
 
     public function publishEmbargoProject(Request $request, Project $project, PublishEmbargoProject $embargoPublisher): JsonResponse|RedirectResponse
     {
+        if ($project->is_public && $request->user()?->canUpdateProject($project)) {
+            $message = 'Project is already published.';
+
+            if ($this->publishPrefersJsonResponse($request)) {
+                return response()->json(['errors' => $message], 422);
+            }
+
+            throw ValidationException::withMessages(['publish' => $message]);
+        }
+
         if (! Gate::forUser($request->user())->allows('publishProject', $project)) {
             if ($this->publishPrefersJsonResponse($request)) {
                 return response()->json(['message' => 'Forbidden'], 403);

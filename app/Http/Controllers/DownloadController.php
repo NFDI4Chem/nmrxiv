@@ -46,7 +46,7 @@ class DownloadController extends Controller
             if ($study) {
                 $study = Study::where([['project_id', $project->id], ['slug', $study],  ['owner_id', $user->id]])->firstOrFail();
 
-                if ($study->download_url) {
+                if ($study->is_public && $study->download_url) {
                     $fsObject = FileSystemObject::where([['id', $study->fs_id], ['type', 'directory']])->first();
 
                     return response()->stream(function () use ($study) {

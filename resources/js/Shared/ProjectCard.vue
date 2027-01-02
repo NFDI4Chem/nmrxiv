@@ -146,7 +146,10 @@
                                 >
                                     <div>
                                         <MenuItem
-                                            v-if="project.download_url"
+                                            v-if="
+                                                project.download_url &&
+                                                project.is_public !== false
+                                            "
                                             v-slot="{ active }"
                                             class="border-b border-gray-100"
                                         >
@@ -308,7 +311,10 @@
                             class="flex flex-wrap items-center gap-x-4 gap-y-1"
                         >
                             <p
-                                v-if="project.download_url"
+                                v-if="
+                                    project.download_url &&
+                                    project.is_public !== false
+                                "
                                 class="flex items-center"
                             >
                                 <button
