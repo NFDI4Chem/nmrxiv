@@ -15,6 +15,7 @@ use App\Http\Controllers\API\Schemas\DataCite\DataCiteController;
 use App\Http\Controllers\API\Schemas\DataCite\DOIController;
 use App\Http\Controllers\API\SearchController;
 use App\Http\Controllers\API\SpectrumQueryController;
+use App\Http\Controllers\ConnectBrowserController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -58,6 +59,15 @@ Route::prefix('v1')->group(function () {
     Route::prefix('files')->group(function () {
         Route::get('/children/{file}', [FileSystemController::class, 'children']);
     });
+
+    // What the NMR dataset browser may use here, and its tokens
+    Route::get('{eln}/features', [ELNController::class, 'features'])->name('eln.features');
+    Route::post('nmr-data/token', [ConnectBrowserController::class, 'token'])
+        ->middleware('throttle:20,1')
+        ->name('connect.nmr-data.token');
+    Route::delete('nmr-data/token', [ConnectBrowserController::class, 'revoke'])
+        ->middleware('auth:sanctum')
+        ->name('connect.nmr-data.revoke');
 
     // ELN Upload Route - Protected and constrained
     Route::post('{eln}/upload', [ELNController::class, 'upload'])

@@ -7,9 +7,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\StudyResource;
 use App\Jobs\ProcessDraftELNSubmission;
 use App\Models\Draft;
+use App\Models\Project;
 use App\Models\Study;
 use App\Services\ChemotionRepositoryTrackerService;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
@@ -296,6 +298,11 @@ class ELNController extends Controller
                 'eln_status' => 'RECEIVED',
                 'zip_url' => $zipUrl,
             ];
+
+            // Several samples together, as "Group as one publication" in nmrXiv
+            if ($this->isPublication($eln, $request)) {
+                $elnOptions['publish_as'] = 'project';
+            }
 
             // Add release date if provided and valid
             $releaseDate = $request->input('release_date');
@@ -604,8 +611,10 @@ class ELNController extends Controller
                 ],
             ]);
         } else {
-            $studies = Study::with(['sample.molecules', 'datasets'])
+            // What is not public yet is shown only to those who sent it
+            $studies = Study::with(['sample.molecules', 'datasets', 'project'])
                 ->where('external_id', $external_id)
+                ->where(fn ($query) => $query->where('is_public', true)->orWhere('owner_id', $user_id))
                 ->get();
 
             if ($studies->count() > 0) {
@@ -616,6 +625,7 @@ class ELNController extends Controller
                 return response()->json([
                     'success' => true,
                     'data' => $studyResources,
+                    'project' => $this->publication($studies->first()->project),
                 ]);
             } else {
                 return response()->json([
@@ -624,6 +634,37 @@ class ELNController extends Controller
                 ], 404);
             }
         }
+    }
+
+    /**
+     * What this nmrXiv can do beyond taking single samples, so that a newer sender knows what to offer.
+     */
+    public function features(string $eln): JsonResponse
+    {
+        abort_unless(in_array(strtolower($eln), self::SUPPORTED_ELNS), 404);
+        $browser = strtolower($eln) === 'nmr-data';
+
+        return response()->json(['connect' => $browser, 'publications' => $browser]);
+    }
+
+    private function isPublication(string $eln, Request $request): bool
+    {
+        return strtolower($eln) === 'nmr-data' && $request->input('publish_as') === 'project';
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function publication(?Project $project): ?array
+    {
+        return $project ? [
+            'identifier' => $project->identifier,
+            'doi' => $project->doi,
+            'status' => $project->status,
+            'is_public' => (bool) $project->is_public,
+            'release_date' => $project->release_date,
+            'url' => $project->is_public ? $project->public_url : $project->private_url,
+        ] : null;
     }
 
     /**

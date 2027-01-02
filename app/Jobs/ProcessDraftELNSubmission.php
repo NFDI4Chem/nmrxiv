@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Throwable;
 use ZipArchive;
 
@@ -328,11 +329,31 @@ class ProcessDraftELNSubmission implements ShouldQueue
                 $this->attachMetadataToStudy($project, $studyMetadata, $logger);
             }
 
+            if (($draft->settings['publish_as'] ?? null) === 'project') {
+                $this->attachMetadataToProject($project, $allMetadata['project'], $logger);
+            }
+
             $logger->log($draft, 'info', 'Successfully processed study metadata');
 
         } catch (\Exception $e) {
             $logger->log($draft, 'error', 'Failed to process study metadata: '.$e->getMessage());
         }
+    }
+
+    /**
+     * Name, description, keywords and citations of the publication that the samples form together.
+     * Authors and licence reach the project with the samples.
+     */
+    private function attachMetadataToProject($project, array $metadata, DraftProcessingLogger $logger): void
+    {
+        $project->update([
+            'name' => $metadata['name'],
+            'slug' => Str::slug($metadata['name'], '-'),
+            'description' => $metadata['description'],
+        ]);
+        $project->syncTagsWithType(array_values(array_filter(array_column($metadata['keywords'], 'name'))), 'Project');
+        app(SyncCitations::class)->syncFromStudyElnPayload($project, $metadata['citation'], $project->owner);
+        $logger->log($project->draft, 'info', 'Attached metadata to the publication: '.$project->name);
     }
 
     /**
@@ -524,7 +545,9 @@ class ProcessDraftELNSubmission implements ShouldQueue
                     'family_name' => $author['family_name'],
                     'orcid_id' => $author['identifier'] ?? $author['orcid_id'] ?? null,
                     'email_id' => $author['email'] ?? $author['email_id'] ?? null,
+                    'title' => $author['title'] ?? null,
                     'affiliation' => $author['affiliation'] ?? null,
+                    'ror_id' => $author['ror_id'] ?? null,
                     'contributor_type' => $author['contributor_type'] ?? 'Researcher',
                 ];
             }

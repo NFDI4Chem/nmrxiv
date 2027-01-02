@@ -14,6 +14,11 @@ return [
         'redirect' => env('GITHUB_REDIRECT_URL'),
     ],
 
+    // The NMR dataset browser of NMRKit: where a person who connects their account may be sent back to.
+    'nmr_data' => [
+        'redirects' => array_values(array_filter(array_map('trim', explode(',', (string) env('NMR_DATA_REDIRECTS', 'https://nmr-data.nmrxiv.org/api/uploads/account/return'))))),
+    ],
+
     'orcid' => [
         'client_id' => env('ORCID_CLIENT_ID'),
         'client_secret' => env('ORCID_CLIENT_SECRET'),
