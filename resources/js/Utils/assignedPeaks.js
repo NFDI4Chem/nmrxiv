@@ -1,7 +1,6 @@
 import { annotateAtomHits } from "@/Utils/predictionHighlight";
 
 const MOST_CHARACTERS = 64; // nmrXiv cuts longer lists of atoms, maybe inside a number
-const NUCLEI = { C: "¹³C", H: "¹H" };
 
 /**
  * "C5, C9" as letter and atom numbers, which count from 1. Null for anything
@@ -32,43 +31,34 @@ export function parseAtoms(text) {
 }
 
 /**
- * The spectra with assigned peaks, ready for the page.
+ * The spectra with assigned peaks, and all their peaks in one list: first
+ * protons, then carbons, from high to low shift.
  *
  * @param {object[]} datasets
  */
-export function assignedSpectra(datasets) {
-    return (datasets ?? [])
-        .filter((dataset) => dataset?.assignments)
-        .map(({ id, name, assignments }) => {
-            const peaks = (assignments.atom_peaks ?? [])
-                .map((row, index) => {
-                    const parsed = parseAtoms(row.atom);
-
-                    return {
-                        ...row,
-                        key: `${id}-${index}`,
-                        letter: parsed?.letter ?? null,
-                        atoms: parsed?.atoms ?? [],
-                    };
-                })
-                .sort((a, b) => Number(b.peak) - Number(a.peak));
-            const letters = new Set(peaks.map((row) => row.letter));
+export function assignedPeaks(datasets) {
+    const spectra = (datasets ?? []).filter((dataset) => dataset?.assignments);
+    const peaks = spectra.flatMap(({ id, name, assignments }) =>
+        (assignments.atom_peaks ?? []).map((row, index) => {
+            const parsed = parseAtoms(row.atom);
 
             return {
-                id,
-                name,
-                acs: assignments.acs,
-                smiles: assignments.smiles ?? null,
-                nucleus: letters.size === 1 ? NUCLEI[[...letters][0]] : null,
-                peaks,
-                hasLabels: peaks.some((row) => row.label),
+                ...row,
+                key: `${id}-${index}`,
+                spectrum: name,
+                letter: parsed?.letter ?? null,
+                atoms: parsed?.atoms ?? [],
             };
         })
-        .sort((a, b) =>
-            String(a.name).localeCompare(String(b.name), undefined, {
-                numeric: true,
-            })
-        );
+    );
+    const order = { H: 0, C: 1 };
+    peaks.sort(
+        (a, b) =>
+            (order[a.letter] ?? 2) - (order[b.letter] ?? 2) ||
+            Number(b.peak) - Number(a.peak)
+    );
+
+    return { spectra, peaks };
 }
 
 /** The middle of the widest gap between the bonds of an atom, as an angle. */
@@ -115,7 +105,7 @@ export function numberedStructureSvg(smiles, named, OCL) {
     const svg = annotateAtomHits(
         mol.toSVG(420, 320, "assigned-structure", {
             autoCrop: true,
-            autoCropMargin: 20,
+            autoCropMargin: 24,
             suppressChiralText: true,
             suppressCIPParity: true,
             suppressESR: true,
@@ -142,11 +132,20 @@ export function numberedStructureSvg(smiles, named, OCL) {
 
             return `<text class="atom-number" x="${(
                 x +
-                9 * Math.cos(direction)
-            ).toFixed(1)}" y="${(y + 9 * Math.sin(direction)).toFixed(
+                13.5 * Math.cos(direction)
+            ).toFixed(1)}" y="${(y + 13.5 * Math.sin(direction)).toFixed(
                 1
             )}" font-size="8" text-anchor="middle" dominant-baseline="central" pointer-events="none">${atom}</text>`;
         });
 
-    return svg.replace("</svg>", `${numbers.join("\n")}\n</svg>`);
+    // Below the bonds: a filled spot for a carbon signal, a ring for a proton signal.
+    const marks = [...places].map(
+        ([atom, [x, y]]) =>
+            `<circle class="atom-lit-c" data-atom="${atom}" cx="${x}" cy="${y}" r="6"/>` +
+            `<circle class="atom-lit-h" data-atom="${atom}" cx="${x}" cy="${y}" r="8.5"/>`
+    );
+
+    return svg
+        .replace("</style>", `</style>\n${marks.join("\n")}`)
+        .replace("</svg>", `${numbers.join("\n")}\n</svg>`);
 }
