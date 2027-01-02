@@ -150,6 +150,11 @@
                 :study="study.data"
             />
 
+            <AssignedPeaks
+                :datasets="[dataset.data]"
+                id-prefix="public-dataset"
+            />
+
             <HifsaPanel
                 :hifsa-data="study.data.hifsa_data"
                 :molecules="compositionMolecules"
@@ -325,6 +330,7 @@ import { ShareIcon, ClipboardDocumentIcon } from "@heroicons/vue/24/solid";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/vue";
 import SpectraViewer from "@/Shared/SpectraViewer.vue";
 import HifsaPanel from "@/Shared/HifsaPanel.vue";
+import AssignedPeaks from "@/Shared/Assignments/AssignedPeaks.vue";
 import Citation from "@/Shared/Citation.vue";
 import MolecularInfoPanel from "@/Shared/MolecularInfoPanel.vue";
 import Tag from "@/Shared/Tag.vue";
@@ -386,6 +392,7 @@ export default {
         MenuItems,
         SpectraViewer,
         HifsaPanel,
+        AssignedPeaks,
         Citation,
         MolecularInfoPanel,
         Tag,

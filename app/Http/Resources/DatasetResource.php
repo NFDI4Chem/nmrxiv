@@ -51,6 +51,7 @@ class DatasetResource extends JsonResource
             'is_public' => $this->is_public,
             'public_url' => $this->public_url ? $this->public_url : null,
             'has_nmrium' => $this->has_nmrium,
+            'assignments' => $this->publicAssignments(),
             'external_url' => $this->external_url,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
@@ -59,6 +60,24 @@ class DatasetResource extends JsonResource
                     'nmrium_info' => $this->resource->normalizedNmriumInfo(),
                 ];
             }),
+        ];
+    }
+
+    /**
+     * The peaks that were assigned to atoms, without how and when they were entered.
+     *
+     * @return array{acs: string, atom_peaks: list<array{atom: string|null, peak: mixed, label: string|null}>}|null
+     */
+    private function publicAssignments(): ?array
+    {
+        if (! $this->resource->hasAssignments()) {
+            return null;
+        }
+        $saved = $this->resource->assignments;
+
+        return [
+            'acs' => trim((string) ($saved['acs'] ?? '')),
+            'atom_peaks' => array_values($saved['atom_peaks'] ?? []),
         ];
     }
 }
