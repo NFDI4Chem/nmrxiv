@@ -316,7 +316,7 @@ export function interactiveStructureSvg(molfile, OCL, options = {}) {
  * @param {string} svg
  * @param {string[]} elements 0-based atom index to element symbol
  */
-function annotateAtomHits(svg, elements) {
+export function annotateAtomHits(svg, elements) {
     const pattern = /<circle\b[^>]*\bid="[^"]*:Atom:(\d+)"[^>]*\/?>/g;
     const circles = [];
     let match = pattern.exec(svg);
